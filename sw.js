@@ -1,5 +1,5 @@
 // Keeps the flashcards working offline after the first visit.
-const CACHE = "flashcards-v8";
+const CACHE = "flashcards-v9";
 const FILES = ["./", "index.html", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 
 function fresh(path) {

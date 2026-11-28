@@ -228,7 +228,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
   font-size: 1.4rem;
   font-weight: 700;
 }
-.judge.miss { background: rgba(255,255,255,.16); }
+.judge.miss { background: #E4572E; color: #fff; }
 .judge.ok { background: var(--chip-on); color: var(--chip-on-ink); }
 .judge:active { transform: scale(.98); }
 .judge:disabled { opacity: .35; }
@@ -361,6 +361,10 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
       <button class="switch" role="switch" id="optFactReveal" aria-label="Reveal answers in fact rounds" type="button"></button>
     </div>
     <div class="option">
+      <div>Hide clock<small>60-second round only. The countdown is hidden, and the round still ends at 60 seconds.</small></div>
+      <button class="switch" role="switch" id="optHideClock" aria-label="Hide the 60-second countdown" type="button"></button>
+    </div>
+    <div class="option">
       <div>Daily goal<small>Completed rounds per day</small></div>
       <div class="goal-step">
         <button id="goalDown" type="button" aria-label="Lower the daily goal">−</button>
@@ -470,7 +474,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     sub: { sym: "\u2212", name: "subtraction", title: "Subtraction", sets: [1,2,3,4,5,6,7,8,9] },
     mul: { sym: "\u00d7", name: "multiplication", title: "Multiplication", sets: [1,2,3,4,5,6,7,8,9,10,11,12] }
   };
-  var state = { sets: { add: [0,1,2,3], sub: [], mul: [] }, tab: "add", shuffle: true, zero: false, answers: false, factReveal: true, goal: 10 };
+  var state = { sets: { add: [0,1,2,3], sub: [], mul: [] }, tab: "add", shuffle: true, zero: false, answers: false, factReveal: true, hideClock: false, goal: 10 };
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || "null");
     if (saved) {
@@ -481,6 +485,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     }
   } catch (e) {}
   if (typeof state.factReveal !== "boolean") state.factReveal = true;
+  if (typeof state.hideClock !== "boolean") state.hideClock = false;
   if (typeof state.goal !== "number" || !(state.goal >= 1)) state.goal = 10;
   state.goal = Math.max(1, Math.min(99, Math.round(state.goal)));
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
@@ -513,7 +518,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
   });
   $("allBtn").onclick = function () { state.sets[state.tab] = OPS[state.tab].sets.slice(); save(); renderSetup(); };
   $("noneBtn").onclick = function () { state.sets[state.tab] = []; save(); renderSetup(); };
-  [["optShuffle","shuffle"],["optZero","zero"],["optAns","answers"],["optFactReveal","factReveal"]].forEach(function (p) {
+  [["optShuffle","shuffle"],["optZero","zero"],["optAns","answers"],["optFactReveal","factReveal"],["optHideClock","hideClock"]].forEach(function (p) {
     $(p[0]).onclick = function () { state[p[1]] = !state[p[1]]; save(); renderSetup(); };
   });
 
@@ -544,6 +549,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     $("optZero").setAttribute("aria-checked", state.zero);
     $("optAns").setAttribute("aria-checked", state.answers);
     $("optFactReveal").setAttribute("aria-checked", state.factReveal);
+    $("optHideClock").setAttribute("aria-checked", state.hideClock);
     var n = buildDeck().length;
     $("startBtn").disabled = n === 0;
     $("countLabel").textContent = n ? n + " cards" : "Pick at least one set";
@@ -610,6 +616,9 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     shownSec = -1;
     shownTimer = "";
     var facts = timed && timed.kind === "facts";
+    var hideClock = !facts && !!state.hideClock;
+    $("timerNum").hidden = hideClock;
+    $("timerCaption").hidden = hideClock;
     $("timerCaption").textContent = facts ? "seconds" : "seconds left";
     if (facts) updateStopwatch();
     else updateTimerDom(timed ? timed.remainingMs : ROUND_MS);
