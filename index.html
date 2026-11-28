@@ -357,6 +357,10 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
       <button class="switch" role="switch" id="optAns" aria-label="Show answers" type="button"></button>
     </div>
     <div class="option">
+      <div>Reveal answers<small>Fact rounds only. On: tap the card, then Got it or Missed. Off: mark right away.</small></div>
+      <button class="switch" role="switch" id="optFactReveal" aria-label="Reveal answers in fact rounds" type="button"></button>
+    </div>
+    <div class="option">
       <div>Daily goal<small>Completed rounds per day</small></div>
       <div class="goal-step">
         <button id="goalDown" type="button" aria-label="Lower the daily goal">−</button>
@@ -466,7 +470,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     sub: { sym: "\u2212", name: "subtraction", title: "Subtraction", sets: [1,2,3,4,5,6,7,8,9] },
     mul: { sym: "\u00d7", name: "multiplication", title: "Multiplication", sets: [1,2,3,4,5,6,7,8,9,10,11,12] }
   };
-  var state = { sets: { add: [0,1,2,3], sub: [], mul: [] }, tab: "add", shuffle: true, zero: false, answers: false, goal: 10 };
+  var state = { sets: { add: [0,1,2,3], sub: [], mul: [] }, tab: "add", shuffle: true, zero: false, answers: false, factReveal: true, goal: 10 };
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || "null");
     if (saved) {
@@ -476,6 +480,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
       if (!OPS[state.tab]) state.tab = "add";
     }
   } catch (e) {}
+  if (typeof state.factReveal !== "boolean") state.factReveal = true;
   if (typeof state.goal !== "number" || !(state.goal >= 1)) state.goal = 10;
   state.goal = Math.max(1, Math.min(99, Math.round(state.goal)));
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
@@ -508,7 +513,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
   });
   $("allBtn").onclick = function () { state.sets[state.tab] = OPS[state.tab].sets.slice(); save(); renderSetup(); };
   $("noneBtn").onclick = function () { state.sets[state.tab] = []; save(); renderSetup(); };
-  [["optShuffle","shuffle"],["optZero","zero"],["optAns","answers"]].forEach(function (p) {
+  [["optShuffle","shuffle"],["optZero","zero"],["optAns","answers"],["optFactReveal","factReveal"]].forEach(function (p) {
     $(p[0]).onclick = function () { state[p[1]] = !state[p[1]]; save(); renderSetup(); };
   });
 
@@ -538,6 +543,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     $("optShuffle").setAttribute("aria-checked", state.shuffle);
     $("optZero").setAttribute("aria-checked", state.zero);
     $("optAns").setAttribute("aria-checked", state.answers);
+    $("optFactReveal").setAttribute("aria-checked", state.factReveal);
     var n = buildDeck().length;
     $("startBtn").disabled = n === 0;
     $("countLabel").textContent = n ? n + " cards" : "Pick at least one set";
@@ -610,7 +616,11 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     updateScore();
     updateMarkState();
   }
-  function needsReveal() { return !(mode === "timed" && timed && timed.kind !== "facts"); }
+  function needsReveal() {
+    if (mode === "timed" && timed && timed.kind === "facts") return !!state.factReveal;
+    if (mode === "timed") return false;
+    return true;
+  }
   function answerReady() { return !needsReveal() || state.answers || revealed; }
   function updateMarkState() {
     var ready = answerReady();
