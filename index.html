@@ -379,8 +379,12 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
           <button class="switch" role="switch" id="optFactReveal" aria-label="Reveal answers in fact rounds" type="button"></button>
         </div>
         <div class="option">
-          <div>Hide clock<small>60-second round only. The countdown is hidden, and the round still ends at 60 seconds.</small></div>
-          <button class="switch" role="switch" id="optHideClock" aria-label="Hide the 60-second countdown" type="button"></button>
+          <div>Include flipped facts<small>2 + 1 and 1 + 2, and the same for times. Subtraction only keeps whole-number answers, such as 5 − 3 and 5 − 2.</small></div>
+          <button class="switch" role="switch" id="optFlipped" aria-label="Include flipped facts, 2 plus 1 and 1 plus 2" type="button"></button>
+        </div>
+        <div class="option">
+          <div>Hide clock<small>Hides the countdown or stopwatch. The round still ends on time, and the time is still saved.</small></div>
+          <button class="switch" role="switch" id="optHideClock" aria-label="Hide the clock during timed rounds" type="button"></button>
         </div>
         <div class="option">
           <div>Daily goal<small>Completed rounds per day</small></div>
@@ -494,7 +498,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     sub: { sym: "\u2212", name: "subtraction", title: "Subtraction", sets: [1,2,3,4,5,6,7,8,9] },
     mul: { sym: "\u00d7", name: "multiplication", title: "Multiplication", sets: [1,2,3,4,5,6,7,8,9,10,11,12] }
   };
-  var state = { sets: { add: [0,1,2,3], sub: [], mul: [] }, tab: "add", shuffle: true, zero: false, answers: false, factReveal: true, hideClock: false, goal: 10 };
+  var state = { sets: { add: [0,1,2,3], sub: [], mul: [] }, tab: "add", shuffle: true, zero: false, answers: false, factReveal: true, hideClock: false, flipped: false, goal: 10 };
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || "null");
     if (saved) {
@@ -506,6 +510,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
   } catch (e) {}
   if (typeof state.factReveal !== "boolean") state.factReveal = true;
   if (typeof state.hideClock !== "boolean") state.hideClock = false;
+  if (typeof state.flipped !== "boolean") state.flipped = false;
   if (typeof state.goal !== "number" || !(state.goal >= 1)) state.goal = 10;
   state.goal = Math.max(1, Math.min(99, Math.round(state.goal)));
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
@@ -538,21 +543,38 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
   });
   $("allBtn").onclick = function () { state.sets[state.tab] = OPS[state.tab].sets.slice(); save(); renderSetup(); };
   $("noneBtn").onclick = function () { state.sets[state.tab] = []; save(); renderSetup(); };
-  [["optShuffle","shuffle"],["optZero","zero"],["optAns","answers"],["optFactReveal","factReveal"],["optHideClock","hideClock"]].forEach(function (p) {
+  [["optShuffle","shuffle"],["optZero","zero"],["optAns","answers"],["optFactReveal","factReveal"],["optHideClock","hideClock"],["optFlipped","flipped"]].forEach(function (p) {
     $(p[0]).onclick = function () { state[p[1]] = !state[p[1]]; save(); renderSetup(); };
   });
 
   // A card is [op, top, bottom, answer]
   function buildDeck(only) {
     var deck = [];
+    var seen = {};
+    function add(card) {
+      var k = card[0] + ":" + card[1] + ":" + card[2];
+      if (seen[k]) return;
+      seen[k] = true;
+      deck.push(card);
+    }
     state.sets.add.forEach(function (a) {
-      for (var b = state.zero ? 0 : 1; b <= 9; b++) deck.push(["add", a, b, a + b]);
+      for (var b = state.zero ? 0 : 1; b <= 9; b++) {
+        add(["add", a, b, a + b]);
+        if (state.flipped && a !== b) add(["add", b, a, a + b]);
+      }
     });
     state.sets.sub.forEach(function (n) {
-      for (var r = state.zero ? 0 : 1; r <= 9; r++) deck.push(["sub", n + r, n, r]);
+      for (var r = state.zero ? 0 : 1; r <= 9; r++) {
+        add(["sub", n + r, n, r]);
+        // (n+r) − r = n stays a whole number. Swapping to r − (n+r) would be negative.
+        if (state.flipped && r !== n && (r !== 0 || state.zero)) add(["sub", n + r, r, n]);
+      }
     });
     state.sets.mul.forEach(function (a) {
-      for (var b = state.zero ? 0 : 1; b <= 12; b++) deck.push(["mul", a, b, a * b]);
+      for (var b = state.zero ? 0 : 1; b <= 12; b++) {
+        add(["mul", a, b, a * b]);
+        if (state.flipped && a !== b) add(["mul", b, a, a * b]);
+      }
     });
     return only ? deck.filter(function (c) { return c[0] === only; }) : deck;
   }
@@ -570,6 +592,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     $("optAns").setAttribute("aria-checked", state.answers);
     $("optFactReveal").setAttribute("aria-checked", state.factReveal);
     $("optHideClock").setAttribute("aria-checked", state.hideClock);
+    $("optFlipped").setAttribute("aria-checked", state.flipped);
     $("settingsPanel").hidden = !settingsOpen;
     $("settingsToggle").setAttribute("aria-expanded", settingsOpen ? "true" : "false");
     var n = buildDeck().length;
@@ -639,7 +662,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     shownSec = -1;
     shownTimer = "";
     var facts = timed && timed.kind === "facts";
-    var hideClock = !facts && !!state.hideClock;
+    var hideClock = !!state.hideClock;
     $("timerNum").hidden = hideClock;
     $("timerCaption").hidden = hideClock;
     $("timerCaption").textContent = facts ? "seconds" : "seconds left";
@@ -871,6 +894,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
       zero: !!state.zero,
       answers: !!state.answers,
       shuffle: !!state.shuffle,
+      flipped: !!state.flipped,
       correct: 0,
       attempted: 0,
       remainingMs: ROUND_MS,
@@ -1160,8 +1184,9 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
       rangeFor(r),
       r.zero ? "zeros included" : "no zeros",
       r.answers ? "answers shown" : "answers hidden",
-      r.shuffle ? "shuffled" : "in order"
-    ].join(" · ");
+      r.shuffle ? "shuffled" : "in order",
+      r.flipped ? "flipped facts" : ""
+    ].filter(Boolean).join(" · ");
   }
   function recordPhrase(r) {
     if (roundCompleted(r)) return r.correct + " correct in " + formatSeconds(roundElapsed(r)) + " s";
@@ -1203,6 +1228,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
       zero: timed.zero,
       answers: timed.answers,
       shuffle: timed.shuffle,
+      flipped: !!timed.flipped,
       correct: timed.correct,
       attempted: timed.attempted,
       elapsed: elapsedSnap,
@@ -1248,7 +1274,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     var setsPart = r.op === "mix" && r.ops
       ? ["add", "sub", "mul"].map(function (o) { return o + ":" + ((r.ops[o] || []).slice().sort(function (a, b) { return a - b; }).join(",")); }).join(";")
       : (r.sets || []).slice().sort(function (a, b) { return a - b; }).join(",");
-    return [roundMode(r), r.op, setsPart, r.zero ? 1 : 0, r.answers ? 1 : 0, r.shuffle ? 1 : 0].join("|");
+    return [roundMode(r), r.op, setsPart, r.zero ? 1 : 0, r.answers ? 1 : 0, r.shuffle ? 1 : 0, r.flipped ? 1 : 0].join("|");
   }
   function bestDetail(best) {
     var parts = [modeLabel(best)];
@@ -1258,6 +1284,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     parts.push(rangeFor(best));
     parts.push(best.zero ? "zeros included" : "no zeros");
     parts.push(best.answers ? "answers shown" : "answers hidden");
+    if (best.flipped) parts.push("flipped facts");
     return parts.join(" · ");
   }
   function dayKey(ts) {
