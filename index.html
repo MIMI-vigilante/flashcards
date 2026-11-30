@@ -107,6 +107,18 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
 .switch[aria-checked="true"] { background: var(--ok); }
 .switch[aria-checked="true"]::after { transform: translateX(22px); }
 .setup-actions { padding-top: 8px; }
+.settings { margin: 6px 0 2px; }
+.settings-toggle {
+  width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 12px 16px; border-radius: 16px; background: rgba(255,255,255,.16);
+  font-size: 1.15rem; font-weight: 700;
+}
+.settings-toggle .chevron {
+  width: 12px; height: 12px; border-right: 3px solid #fff; border-bottom: 3px solid #fff;
+  transform: rotate(45deg); flex: none; margin-top: -4px;
+}
+.settings-toggle[aria-expanded="true"] .chevron { transform: rotate(225deg); margin-top: 4px; }
+.settings-panel .option:first-child { border-top: 0; }
 .start {
   margin-top: 10px; width: 100%; padding: 14px; border-radius: 20px;
   background: var(--chip-on); color: var(--chip-on-ink); font-size: 1.35rem; font-weight: 700;
@@ -344,32 +356,40 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
       <button id="noneBtn" type="button">Clear</button>
     </div>
 
-    <div class="option">
-      <div>Shuffle the cards</div>
-      <button class="switch" role="switch" id="optShuffle" aria-label="Shuffle the cards" type="button"></button>
-    </div>
-    <div class="option">
-      <div>Include zero facts<small>Adds cards like 3 + 0, 5 − 5 and 4 × 0</small></div>
-      <button class="switch" role="switch" id="optZero" aria-label="Include zero facts" type="button"></button>
-    </div>
-    <div class="option">
-      <div>Show answers<small>Faint answer under the line, for you</small></div>
-      <button class="switch" role="switch" id="optAns" aria-label="Show answers" type="button"></button>
-    </div>
-    <div class="option">
-      <div>Reveal answers<small>Fact rounds only. On: tap the card, then Got it or Missed. Off: mark right away.</small></div>
-      <button class="switch" role="switch" id="optFactReveal" aria-label="Reveal answers in fact rounds" type="button"></button>
-    </div>
-    <div class="option">
-      <div>Hide clock<small>60-second round only. The countdown is hidden, and the round still ends at 60 seconds.</small></div>
-      <button class="switch" role="switch" id="optHideClock" aria-label="Hide the 60-second countdown" type="button"></button>
-    </div>
-    <div class="option">
-      <div>Daily goal<small>Completed rounds per day</small></div>
-      <div class="goal-step">
-        <button id="goalDown" type="button" aria-label="Lower the daily goal">−</button>
-        <span id="goalValue">10</span>
-        <button id="goalUp" type="button" aria-label="Raise the daily goal">+</button>
+    <div class="settings">
+      <button type="button" class="settings-toggle" id="settingsToggle" aria-expanded="false" aria-controls="settingsPanel">
+        <span>Settings</span>
+        <span class="chevron" aria-hidden="true"></span>
+      </button>
+      <div class="settings-panel" id="settingsPanel" hidden>
+        <div class="option">
+          <div>Shuffle the cards</div>
+          <button class="switch" role="switch" id="optShuffle" aria-label="Shuffle the cards" type="button"></button>
+        </div>
+        <div class="option">
+          <div>Include zero facts<small>Adds cards like 3 + 0, 5 − 5 and 4 × 0</small></div>
+          <button class="switch" role="switch" id="optZero" aria-label="Include zero facts" type="button"></button>
+        </div>
+        <div class="option">
+          <div>Show answers<small>Faint answer under the line, for you</small></div>
+          <button class="switch" role="switch" id="optAns" aria-label="Show answers" type="button"></button>
+        </div>
+        <div class="option">
+          <div>Reveal answers<small>Fact rounds only. On: tap the card, then Got it or Missed. Off: mark right away.</small></div>
+          <button class="switch" role="switch" id="optFactReveal" aria-label="Reveal answers in fact rounds" type="button"></button>
+        </div>
+        <div class="option">
+          <div>Hide clock<small>60-second round only. The countdown is hidden, and the round still ends at 60 seconds.</small></div>
+          <button class="switch" role="switch" id="optHideClock" aria-label="Hide the 60-second countdown" type="button"></button>
+        </div>
+        <div class="option">
+          <div>Daily goal<small>Completed rounds per day</small></div>
+          <div class="goal-step">
+            <button id="goalDown" type="button" aria-label="Lower the daily goal">−</button>
+            <span id="goalValue">10</span>
+            <button id="goalUp" type="button" aria-label="Raise the daily goal">+</button>
+          </div>
+        </div>
       </div>
     </div>
     <div class="setup-actions">
@@ -550,6 +570,8 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
     $("optAns").setAttribute("aria-checked", state.answers);
     $("optFactReveal").setAttribute("aria-checked", state.factReveal);
     $("optHideClock").setAttribute("aria-checked", state.hideClock);
+    $("settingsPanel").hidden = !settingsOpen;
+    $("settingsToggle").setAttribute("aria-expanded", settingsOpen ? "true" : "false");
     var n = buildDeck().length;
     $("startBtn").disabled = n === 0;
     $("countLabel").textContent = n ? n + " cards" : "Pick at least one set";
@@ -578,6 +600,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
   var shownSec = -1;
   var shownTimer = "";
   var historyReturn = "setup";
+  var settingsOpen = false;
   var histMode = "all";
   var histOp = "all";
 
@@ -1423,6 +1446,11 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
 
   $("rightBtn").onclick = function () { markCurrent(true); };
   $("wrongBtn").onclick = function () { markCurrent(false); };
+  $("settingsToggle").onclick = function () {
+    settingsOpen = !settingsOpen;
+    $("settingsPanel").hidden = !settingsOpen;
+    $("settingsToggle").setAttribute("aria-expanded", settingsOpen ? "true" : "false");
+  };
   $("goalDown").onclick = function () {
     if (state.goal <= 1) return;
     state.goal -= 1;
