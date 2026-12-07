@@ -276,6 +276,8 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
 #done .start, #results .start { max-width: 360px; margin-top: 8px; }
 #resultBest { font-weight: 700; font-size: 1.25rem; opacity: 1; }
 #resultSettings { font-size: .95rem; }
+.donate { display: block; text-align: center; color: var(--on-bg); opacity: .9; }
+.donate[hidden] { display: none; }
 .ghost { margin-top: 8px; padding: 12px; min-height: 48px; text-decoration: underline; text-underline-offset: 3px; font-size: 1.05rem; }
 .retry-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: -8px 0 24px; max-width: 360px; }
 .retry-list span { background: var(--chip-off); border-radius: 10px; padding: 4px 10px; font-size: 1rem; }
@@ -406,6 +408,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
         <button class="fact" type="button" data-n="40">40 facts</button>
         <button class="fact" type="button" data-n="50">50 facts</button>
       </div>
+      <a class="ghost donate" id="donateBtn" href="#" target="_blank" rel="noopener" hidden>Support this app</a>
     </div>
   </div>
 </section>
@@ -487,6 +490,14 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
   <p class="device-note">Saved on this device only.</p>
 </section>
 
+<script>
+/* App config. Paste a Stripe Payment Link (https://buy.stripe.com/...) into donationUrl
+   to show the donate button on the home screen. Leave it "" to keep the button hidden. */
+window.FLASHCARDS_CONFIG = {
+  donationUrl: "",
+  donationLabel: "Support this app"
+};
+</script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -1555,6 +1566,16 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
   document.addEventListener("freeze", onBackground);
   document.addEventListener("resume", onForeground);
 
+  (function () {
+    var cfg = window.FLASHCARDS_CONFIG || {};
+    var url = typeof cfg.donationUrl === "string" ? cfg.donationUrl.trim() : "";
+    var btn = $("donateBtn");
+    if (btn && /^https:\/\//i.test(url)) {
+      btn.href = url;
+      if (cfg.donationLabel) btn.textContent = cfg.donationLabel;
+      btn.hidden = false;
+    }
+  })();
   renderChips();
   renderSetup();
   window.addEventListener("resize", function () {
