@@ -85,8 +85,6 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
 .op small { display: block; font-weight: 500; font-size: .8rem; opacity: .8; min-height: 1em; }
 .op[aria-selected="true"] { background: #fff; color: var(--ink); }
 .sets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 8px; }
-.sets.six { grid-template-columns: repeat(6, 1fr); gap: 6px; }
-.sets.six .set { font-size: 1.2rem; border-radius: 14px; }
 .set {
   height: 52px; border-radius: 16px; background: var(--chip-off);
   font-size: 1.35rem; font-weight: 600; display: flex; align-items: center; justify-content: center;
@@ -369,7 +367,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
           <button class="switch" role="switch" id="optShuffle" aria-label="Shuffle the cards" type="button"></button>
         </div>
         <div class="option">
-          <div>Include zero facts<small>Adds cards like 3 + 0, 5 − 5 and 4 × 0</small></div>
+          <div>Include zero facts<small>Adds cards like 3 + 0, 5 − 0 and 0 × 4</small></div>
           <button class="switch" role="switch" id="optZero" aria-label="Include zero facts" type="button"></button>
         </div>
         <div class="option">
@@ -381,7 +379,7 @@ button:focus-visible { outline: 3px solid var(--chip-on); outline-offset: 3px; }
           <button class="switch" role="switch" id="optFactReveal" aria-label="Reveal answers in fact rounds" type="button"></button>
         </div>
         <div class="option">
-          <div>Include flipped facts<small>2 + 1 and 1 + 2, and the same for times. Subtraction only keeps whole-number answers, such as 5 − 3 and 5 − 2.</small></div>
+          <div>Include flipped facts<small>2 + 1 and 1 + 2, and the same for times (4 × 9 and 9 × 4). Subtraction sets already cover both, such as 5 − 3 and 5 − 2.</small></div>
           <button class="switch" role="switch" id="optFlipped" aria-label="Include flipped facts, 2 plus 1 and 1 plus 2" type="button"></button>
         </div>
         <div class="option">
@@ -507,7 +505,7 @@ window.FLASHCARDS_CONFIG = {
   var OPS = {
     add: { sym: "+", name: "addition", title: "Addition", sets: [0,1,2,3,4,5,6,7,8,9] },
     sub: { sym: "\u2212", name: "subtraction", title: "Subtraction", sets: [1,2,3,4,5,6,7,8,9] },
-    mul: { sym: "\u00d7", name: "multiplication", title: "Multiplication", sets: [1,2,3,4,5,6,7,8,9,10,11,12] }
+    mul: { sym: "\u00d7", name: "multiplication", title: "Multiplication", sets: [1,2,3,4,5,6,7,8,9] }
   };
   var state = { sets: { add: [0,1,2,3], sub: [], mul: [] }, tab: "add", shuffle: true, zero: false, answers: false, factReveal: true, hideClock: false, flipped: false, goal: 10 };
   try {
@@ -515,7 +513,11 @@ window.FLASHCARDS_CONFIG = {
     if (saved) {
       if (Array.isArray(saved.sets)) saved.sets = { add: saved.sets, sub: [], mul: [] };
       state = Object.assign(state, saved);
-      ["add","sub","mul"].forEach(function (o) { if (!Array.isArray(state.sets[o])) state.sets[o] = []; });
+      ["add","sub","mul"].forEach(function (o) {
+        if (!Array.isArray(state.sets[o])) state.sets[o] = [];
+        // Drop sets that no longer exist (e.g. old 10, 11, 12 times tables).
+        state.sets[o] = state.sets[o].filter(function (n, i, a) { return OPS[o].sets.indexOf(n) >= 0 && a.indexOf(n) === i; });
+      });
       if (!OPS[state.tab]) state.tab = "add";
     }
   } catch (e) {}
@@ -529,18 +531,19 @@ window.FLASHCARDS_CONFIG = {
   // ---- Setup screen ----
   var setsEl = $("sets");
   function setLabel(op, n) {
-    return op === "sub" ? "\u2212 " + n : n + " " + OPS[op].sym;
+    if (op === "sub") return n + " \u2212";
+    if (op === "mul") return "\u00d7 " + n;
+    return n + " " + OPS[op].sym;
   }
   function renderChips() {
     var op = state.tab;
     setsEl.innerHTML = "";
-    setsEl.classList.toggle("six", op === "mul");
     $("setsTitle").textContent = op === "add" ? "Which addition sets?" : op === "sub" ? "Which subtraction sets?" : "Which times tables?";
     OPS[op].sets.forEach(function (n) {
       var b = document.createElement("button");
       b.className = "set"; b.dataset.n = n; b.type = "button";
       b.textContent = setLabel(op, n);
-      b.setAttribute("aria-label", op === "sub" ? "Minus " + n + " set" : n + " " + OPS[op].name + " set");
+      b.setAttribute("aria-label", op === "sub" ? n + " minus set" : op === "mul" ? "Times " + n + " set" : n + " " + OPS[op].name + " set");
       b.addEventListener("click", function () {
         var list = state.sets[op], at = list.indexOf(n);
         if (at >= 0) list.splice(at, 1); else list.push(n);
@@ -574,17 +577,18 @@ window.FLASHCARDS_CONFIG = {
         if (state.flipped && a !== b) add(["add", b, a, a + b]);
       }
     });
+    // Subtraction keeps the set number on top: the 9 set is 9 − 1 through 9 − 9 (and 9 − 0 with zero facts).
+    // The flipped fact n − (n − b) is already in that list, so flipped adds nothing and answers never go negative.
     state.sets.sub.forEach(function (n) {
-      for (var r = state.zero ? 0 : 1; r <= 9; r++) {
-        add(["sub", n + r, n, r]);
-        // (n+r) − r = n stays a whole number. Swapping to r − (n+r) would be negative.
-        if (state.flipped && r !== n && (r !== 0 || state.zero)) add(["sub", n + r, r, n]);
+      for (var b = state.zero ? 0 : 1; b <= n; b++) {
+        add(["sub", n, b, n - b]);
       }
     });
+    // Multiplication keeps the set number on the bottom: the 9 set is 1 × 9 through 9 × 9 (and 0 × 9 with zero facts).
     state.sets.mul.forEach(function (a) {
-      for (var b = state.zero ? 0 : 1; b <= 12; b++) {
-        add(["mul", a, b, a * b]);
-        if (state.flipped && a !== b) add(["mul", b, a, a * b]);
+      for (var b = state.zero ? 0 : 1; b <= 9; b++) {
+        add(["mul", b, a, b * a]);
+        if (state.flipped && a !== b) add(["mul", a, b, a * b]);
       }
     });
     return only ? deck.filter(function (c) { return c[0] === only; }) : deck;
@@ -1171,7 +1175,8 @@ window.FLASHCARDS_CONFIG = {
     while (i < nums.length) {
       var start = nums[i], end = start;
       while (i + 1 < nums.length && nums[i + 1] === end + 1) { i++; end = nums[i]; }
-      parts.push(start === end ? prefix + start : prefix + start + "\u2013" + prefix + end);
+      if (op === "sub") parts.push(start === end ? start + "\u2212" : start + "\u2212\u2013" + end + "\u2212");
+      else parts.push(start === end ? prefix + start : prefix + start + "\u2013" + prefix + end);
       i++;
     }
     return parts.join(" ");
